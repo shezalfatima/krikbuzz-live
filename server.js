@@ -33,6 +33,10 @@ const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
 if (ADMIN_EMAIL && ADMIN_PASSWORD && !one('SELECT 1 FROM users WHERE email=?', ADMIN_EMAIL.toLowerCase()))
   addUser(ADMIN_EMAIL.toLowerCase(), ADMIN_PASSWORD, 'Admin', 'admin');
 
+const { FAN_EMAIL, FAN_PASSWORD } = process.env;
+if (FAN_EMAIL && FAN_PASSWORD && !one('SELECT 1 FROM users WHERE email=?', FAN_EMAIL.toLowerCase()))
+  addUser(FAN_EMAIL.toLowerCase(), FAN_PASSWORD, 'Test Fan', 'fan');
+
 // ---- LLM (any OpenAI-compatible endpoint) ----
 async function llm(system, user, ms = 4000) {
   const { LLM_URL, LLM_KEY, LLM_MODEL } = process.env;

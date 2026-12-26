@@ -1,19 +1,38 @@
 # Krikbuzz Live
+Real-time cricket match centre: live ball-by-ball feed, predictions, leaderboard, fan chat and "Ask the match".
 
+**Live demo:** https://krikbuzz-live-6r2y.onrender.com
+
+## Setup (Node 22.13+)
     npm install
-    ADMIN_EMAIL=you@x.com ADMIN_PASSWORD=... SECRET=long-random-string npm start
+    cp .env.example .env     # fill in the values
+    node --env-file=.env server.js
+Open http://localhost:3000. With the server running, `npm test` runs the live tests. On a host, set the variables in its dashboard and use `npm start`.
 
-AI (any OpenAI-compatible API, e.g. Groq or OpenRouter): set `LLM_URL` (full chat completions URL), `LLM_KEY`, `LLM_MODEL`. Without them, commentary uses a template, Ask uses keywords and moderation uses a word list.
+## Test logins
+Seeded at startup from `ADMIN_*` and `FAN_*`.
 
-Deploy on a host that supports WebSockets. Put `DB_PATH` on a persistent disk, or data is lost on redeploy.
+| Role | Email | Password |
+|---|---|---|
+| Fan | fan@test.com | CricketFan@2026 |
+| Admin | admin@test.com | (shared privately) |
 
-## Walkthrough answers
+## Feature status
+| Item | Status |
+|---|---|
+| M1 auth and roles | Done |
+| M2 live feed | Done |
+| M3 realtime and replay | Done; the 1 s limit is not yet measured on the live link |
+| M4 predictions | Done |
+| M5 chat | Rate limit done; AI moderation needs an LLM key |
+| M6 AI commentary and Ask | Built; commentary for every ball depends on LLM quota, otherwise a template |
+| M7 product quality | Responsive UI; accessibility basics only |
+| Tests | Health and 50-client live tests; no unit tests |
+| G1, G2, bonus | Not done |
 
-**How does a reconnecting fan get missed balls?** The client remembers its last `seq` and reconnects with `since=seq`. The server reads newer balls from SQLite, sends them, and adds the socket to the room in one synchronous block, so no live ball can slip between. The client also ignores any `seq` it has seen.
+Known limit: SQLite data is lost on hosts without a persistent disk.
 
-**How do you stop the AI inventing stats?** For Ask, the model only picks a label from a fixed list. SQL computes the numbers and code writes the sentence; anything else is refused. Commentary receives one ball's facts, and output containing digits is discarded. Limit: spelled-out numbers or made-up description could still pass.
-
-**What breaks first at 100,000 fans?** The single Node process: fan-out CPU, memory and bandwidth, then reconnect storms replaying from SQLite. Fix: several WebSocket instances behind a load balancer with Redis pub/sub, one separate simulator, recent balls cached in memory, Postgres, and a cached leaderboard. Rate limits would move to Redis.
-
-## Not done yet
-Redis scaling, innings summary, PWA, push and voice. No target chase in the second innings. The client keeps the login only until reload. Login has no rate limit.
+## AI usage log
+- Claude (AI assistant) wrote the server, web client, tests and these documents from the problem statement.
+- My part: requirements, UI direction and feedback, local setup and running.
+- At runtime, Gemini is used for commentary, Ask intent and chat moderation.
