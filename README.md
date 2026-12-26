@@ -1,7 +1,22 @@
-# Krikbuzz Live
+# KrikBuzz Live
 
-    npm install
-    ADMIN_EMAIL=you@x.com ADMIN_PASSWORD=... SECRET=long-random-string npm start
+A real-time cricket scoring and fan engagement platform.
+
+## 🚀 Live Demo
+https://krikbuzz-live-6r2y.onrender.com
+
+## Installation
+
+```bash
+npm install
+```
+
+Configure your environment variables:
+`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SECRET`
+
+```bash
+npm start
+```
 
 AI (any OpenAI-compatible API, e.g. Groq or OpenRouter): set `LLM_URL` (full chat completions URL), `LLM_KEY`, `LLM_MODEL`. Without them, commentary uses a template, Ask uses keywords and moderation uses a word list.
 
@@ -16,4 +31,5 @@ Deploy on a host that supports WebSockets. Put `DB_PATH` on a persistent disk, o
 **What breaks first at 100,000 fans?** The single Node process: fan-out CPU, memory and bandwidth, then reconnect storms replaying from SQLite. Fix: several WebSocket instances behind a load balancer with Redis pub/sub, one separate simulator, recent balls cached in memory, Postgres, and a cached leaderboard. Rate limits would move to Redis.
 
 ## Not done yet
+
 Redis scaling, innings summary, PWA, push and voice. No target chase in the second innings. The client keeps the login only until reload. Login has no rate limit.
