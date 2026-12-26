@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Krikbuzz Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@700;800&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f5fb;--card:#fff;--line:#e4e1f0;--ink:#15102e;--mute:#625d7d;--a:#6d28d9;--deep:#1c1140;--hot:#ff6b35}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'DM Sans',system-ui,sans-serif}
+h1,h2,.brand,.big,.hero b,.score{font-family:Sora,system-ui,sans-serif;margin:0;letter-spacing:-.02em}h2{font-size:1.15rem;margin-bottom:14px}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 18px}
+button{cursor:pointer;font-weight:700}input{width:100%;margin-bottom:10px}:focus-visible{outline:3px solid var(--hot)}
+.cta,button[aria-current]{background:var(--a);border-color:var(--a);color:#fff}
+header{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding:14px max(20px,calc((100% - 1200px)/2));background:var(--card);border-bottom:1px solid var(--line)}
+.brand{font-size:1.35rem;font-weight:800}nav{display:flex;gap:4px;overflow-x:auto}nav button{border-color:transparent;white-space:nowrap}.user{margin-left:auto;display:flex;gap:12px;align-items:center}
+.pop{position:absolute;right:20px;top:70px;width:min(340px,calc(100% - 40px));z-index:3;box-shadow:0 16px 50px #1c114040}
+.landing{background:radial-gradient(circle at 85% 20%,#6d28d9,transparent 55%),var(--deep);color:#fff;padding:56px max(20px,calc((100% - 1200px)/2));display:grid;gap:32px;align-items:center}
+.landing h1{font-size:clamp(2.2rem,5.5vw,4rem);line-height:1.08;font-weight:800}.landing p{font-size:1.15rem;max-width:34rem;color:#d9d3f3}
+.landing .cta{background:var(--hot);border-color:var(--hot);color:var(--deep)}
+.live{background:#fff;color:var(--ink);border-radius:20px;padding:26px;box-shadow:0 20px 60px #0006}.score{font-size:4rem;font-weight:800;line-height:1.1}
+.layout{max-width:1240px;margin:auto;padding:32px 20px;display:grid;gap:24px;align-items:start;scroll-margin-top:80px}
+@media(min-width:900px){.layout{grid-template-columns:minmax(0,2fr) minmax(320px,1fr)}.landing{grid-template-columns:1.3fr 1fr}}
+.col{display:grid;gap:20px;min-width:0}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;overflow-wrap:anywhere}
+.hero b{display:block;font-size:3.4rem}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px}.big{font-size:1.7rem;font-weight:800}.mute{color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>button{flex:1}
+.chip{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:#eeebf8;font-weight:700}
+.four{background:#1d63d8;color:#fff}.six{background:var(--a);color:#fff}.out{background:#d6293e;color:#fff}
+.bars{display:flex;align-items:flex-end;gap:5px;height:140px}.bars i{flex:1;max-width:30px;background:var(--a);border-radius:6px 6px 0 0}
+ul{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto;scrollbar-width:thin}li{padding:12px 0;border-top:1px solid var(--line);display:flex;gap:14px;align-items:center}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+</style></head><body><div id="root"><p style="padding:20px">Loading the match…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect}=React, API='/api/matches/demo';
+const sum=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+const oversOf=n=>`${n/6|0}.${n%6}`;
+const batRuns=b=>b.extra?0:b.runs;
+function group(balls,key){const g={};balls.forEach(b=>(g[b[key]]=g[b[key]]||[]).push(b));return Object.entries(g)}
+const batting=balls=>group(balls,'batter').map(([name,x])=>({name,r:sum(x,batRuns),b:x.filter(y=>y.extra!=='wide').length,f:x.filter(y=>batRuns(y)===4).length,s:x.filter(y=>batRuns(y)===6).length,out:x.some(y=>y.wicket)}));
+const bowling=balls=>group(balls,'bowler').map(([name,x])=>({name,l:x.filter(y=>y.legal).length,r:sum(x,y=>y.runs),w:x.filter(y=>y.wicket).length}));
+const chip=b=><span key={b.seq} className={'chip '+(b.wicket?'out':batRuns(b)===4?'four':batRuns(b)===6?'six':'')}>{b.wicket?'W':b.extra?(b.extra==='wide'?'Wd':'Nb'):b.runs}</span>;
+const Table=({head,rows})=><div className="scroll"><table><thead><tr>{head.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r[0]}>{r.map((c,i)=><td key={i}>{c}</td>)}</tr>)}</tbody></table></div>;
+
+function App(){
+  const [page,setPage]=useState('Home');
+  const [balls,setBalls]=useState([]), [chat,setChat]=useState([]), [board,setBoard]=useState([]), [mine,setMine]=useState([]);
+  const [auth,setAuth]=useState(()=>{try{return JSON.parse(localStorage.getItem('kb'))}catch{return null}});
+  const [open,setOpen]=useState(false), [net,setNet]=useState('Connecting…'), [msg,setMsg]=useState({}), [answer,setAnswer]=useState(''), [pick,setPick]=useState(null);
+
+  function save(d){setAuth(d);setMine([]);try{d?localStorage.setItem('kb',JSON.stringify(d)):localStorage.removeItem('kb')}catch{}}
+  async function call(url,body){
+    const r=await fetch(url,body&&{method:'POST',headers:{'content-type':'application/json',...auth&&{authorization:'Bearer '+auth.token}},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(r.status===401&&auth){save(null);setOpen(true)}
+    if(!r.ok) throw Error(d.error||'Request failed. Try again.');
+    return d;
+  }
+  const getBoard=()=>call(API+'/leaderboard').then(d=>setBoard(d.leaderboard)).catch(()=>{});
+
+  useEffect(()=>{
+    let ws,timer,seq=0,delay=500,stop=false;
+    function connect(){
+      ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws?matchId=demo&since=${seq}`);
+      ws.onopen=()=>{delay=500;setNet('Live')};
+      ws.onmessage=e=>{const m=JSON.parse(e.data);
+        if(m.type==='ball'&&m.seq>seq){seq=m.seq;setBalls(x=>[...x,m].slice(-320))}
+        if(m.type==='commentary')setBalls(x=>x.map(b=>b.seq===m.seq?{...b,commentary:m.text}:b));
+        if(m.type==='chat')setChat(x=>[...x,m].slice(-60));
+        if(m.type==='leaderboard')getBoard();
+      };
+      ws.onclose=()=>{if(stop)return;setNet('Reconnecting…');timer=setTimeout(connect,delay+Math.random()*500);delay=Math.min(delay*2,8000)};
+    }
+    call('/api/matches').then(d=>{seq=Math.max(0,d.matches[0].seq-300)}).catch(()=>{}).finally(connect);
+    call(API+'/chat').then(d=>setChat(d.messages)).catch(()=>{});
+    getBoard();
+    return ()=>{stop=true;clearTimeout(timer);ws&&ws.close()};
+  },[]);
+
+  const last=balls[balls.length-1];
+  const innings=[...new Set(balls.map(b=>b.innings))].slice(-2);
+  const chosen=innings.includes(pick)?pick:last?.innings;
+  const of=n=>balls.filter(b=>b.innings===n);
+  const inn=of(last?.innings);
+  const overs=group(inn,'over').map(([o,x])=>[o,sum(x,y=>y.runs)]);
+  const done=last&&(last.score.wickets>=10||last.over>=20);
+  const next=!last?{innings:1,over:1}:done?{innings:last.innings+1,over:1}:{innings:last.innings,over:last.over+1};
+  const crease=batting(inn).filter(p=>!p.out).slice(-2);
+
+  const submit=(box,fn)=>async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f)),btn=e.nativeEvent.submitter;setMsg({});
+    try{await fn(v,btn,f)}catch(x){setMsg({[box]:x.message})}};
+  const note=box=>msg[box]&&<p role="alert">{msg[box]}</p>;
+  async function predict(bucket){setMsg({});
+    try{await call(API+'/predictions',{...next,bucket});setMine(x=>[{...next,bucket},...x]);setMsg({p:`Saved ${bucket} for over ${next.over}.`})}
+    catch(x){setMsg({p:x.message})}
+  }
+
+  return <>
+    <header>
+      <span className="brand">Krikbuzz Live</span>
+      <nav>{['Home','My matches','Scorecard','Summary'].map(p=><button key={p} aria-current={page===p?'page':undefined} onClick={()=>setPage(p)}>{p}</button>)}</nav>
+      <div className="user"><span className="mute" role="status">{net}</span>
+        {auth?<><b>{auth.user.name}</b><button onClick={()=>save(null)}>Log out</button></>:<button className="cta" aria-expanded={open} onClick={()=>setOpen(!open)}>Log in / Sign up</button>}
+      </div>
+      {open&&!auth&&<form className="card pop" onSubmit={submit('l',async(v,btn)=>{save(await call('/api/auth/'+btn.value,v));setOpen(false)})}>
+        <input name="name" aria-label="Name" placeholder="Name (only for sign up)"/>
+        <input name="email" type="email" required aria-label="Email" placeholder="Email"/>
+        <input name="password" type="password" required aria-label="Password" placeholder="Password (6+ characters)"/>
+        <div className="row"><button className="cta" value="login">Log in</button><button value="signup">Sign up</button></div>{note('l')}
+      </form>}
+    </header>
+
+    {page==='Home'&&<section className="landing">
+      <div><h1>Call the next over before it’s bowled.</h1>
+        <p>Follow every ball live, predict the runs, climb the fan leaderboard and ask the match anything about the score.</p>
+        <div className="row" style={{maxWidth:360}}><button className="cta" onClick={()=>document.getElementById('centre').scrollIntoView()}>Watch live</button>{!auth&&<button onClick={()=>setOpen(true)}>Join the game</button>}</div>
+      </div>
+      <div className="live">{last?<>
+        <div className="mute">Tigers v Hawks, innings {last.innings}</div>
+        <div className="score">{last.score.runs}/{last.score.wickets}</div>
+        <p style={{color:'inherit',margin:'0 0 12px'}}>{last.score.overs} overs, run rate {last.score.runRate}</p>
+        <div className="row">{inn.filter(b=>b.over===last.over).map(chip)}</div>
+      </>:<p style={{color:'inherit'}}>Waiting for the first ball…</p>}</div>
+    </section>}
+
+    <main className="layout" id="centre">
+      <div className="col">
+        {!last?<p className="card">Waiting for the first ball…</p>:<>
+          {page==='My matches'&&<section className="card hero">
+            <span>Tigers v Hawks, demo match, innings {last.innings}</span>
+            <b>{last.score.runs}/{last.score.wickets}</b>
+            <span>{last.score.overs} overs, run rate {last.score.runRate}</span>
+            {page==='My matches'&&<div className="row" style={{marginTop:12}}><button onClick={()=>setPage('Scorecard')}>Open scorecard</button></div>}
+          </section>}
+
+          {page==='Home'&&<>
+            <div className="stats">{[['Fours',inn.filter(b=>batRuns(b)===4).length],['Sixes',inn.filter(b=>batRuns(b)===6).length],['This over',sum(inn.filter(b=>b.over===last.over),b=>b.runs)],...crease.map(p=>[p.name,`${p.r} (${p.b})`])].map(([k,v])=><div className="card" key={k}><div className="mute">{k}</div><div className="big">{v}</div></div>)}</div>
+            <section className="card"><h2>This over</h2><div className="row">{inn.filter(b=>b.over===last.over).map(chip)}</div></section>
+            <section className="card"><h2>Runs per over</h2><div className="bars">{overs.map(([o,r])=><i key={o} title={`Over ${o}: ${r} runs`} style={{height:Math.min(100,r*5+3)+'%'}}/>)}</div></section>
+            <section className="card"><h2>Ball by ball</h2><ul>{inn.slice(-30).reverse().map(b=><li key={b.seq}>{chip(b)}<div><div className="mute">Over {b.over}, ball {b.ball}</div>{b.commentary}</div></li>)}</ul></section>
+          </>}
+
+          {page==='My matches'&&<section className="card"><h2>My predictions this visit</h2>{mine.length?<Table head={['Over','Innings','Your pick']} rows={mine.map(p=>[p.over,p.innings,p.bucket])}/>:<p className="mute">{auth?'Make a prediction and it shows up here.':'Log in and predict an over to see it here.'}</p>}</section>}
+
+          {page==='Scorecard'&&<>
+            <div className="row">{innings.map(n=><button key={n} aria-current={chosen===n?'true':undefined} onClick={()=>setPick(n)}>Innings {n}</button>)}</div>
+            <section className="card"><h2>Batting</h2><Table head={['Batter','R','B','4s','6s','SR']} rows={batting(of(chosen)).map(p=>[p.name+(p.out?' (out)':''),p.r,p.b,p.f,p.s,p.b?(p.r*100/p.b).toFixed(1):'0'])}/></section>
+            <section className="card"><h2>Bowling</h2><Table head={['Bowler','Overs','Runs','Wickets','Economy']} rows={bowling(of(chosen)).map(p=>[p.name,oversOf(p.l),p.r,p.w,p.l?(p.r*6/p.l).toFixed(2):'-'])}/></section>
+          </>}
+
+          {page==='Summary'&&innings.map(n=>{const x=of(n),s=x[x.length-1].score,bat=batting(x).sort((a,b)=>b.r-a.r)[0],bowl=bowling(x).sort((a,b)=>b.w-a.w||a.r-b.r)[0],best=group(x,'over').map(([o,y])=>[o,sum(y,z=>z.runs)]).sort((a,b)=>b[1]-a[1])[0];
+            return <section className="card" key={n}><h2>Innings {n}: {s.runs}/{s.wickets} in {s.overs} overs</h2>
+              <Table head={['Highlight','Detail']} rows={[['Top batter',`${bat.name}, ${bat.r} off ${bat.b}`],['Best bowler',`${bowl.name}, ${bowl.w} for ${bowl.r}`],['Biggest over',`Over ${best[0]}, ${best[1]} runs`]]}/></section>})}
+        </>}
+      </div>
+
+      <aside className="col">
+        <section className="card"><h2>Predict over {next.over}, innings {next.innings}</h2>
+          {auth?<div className="row">{['0-5','6-10','11+'].map(x=><button className="cta" key={x} onClick={()=>predict(x)}>{x}</button>)}</div>:<button className="cta" onClick={()=>setOpen(true)}>Log in to predict</button>}
+          {note('p')}
+        </section>
+        <section className="card"><h2>Leaderboard</h2>{board.length?<ul>{board.map((u,i)=><li key={u.userId}><span>{i+1}. {u.name}</span><b style={{marginLeft:'auto'}}>{u.points} pts</b></li>)}</ul>:<p className="mute">No predictions yet.</p>}</section>
+        <section className="card"><h2>Ask the match</h2>
+          <form onSubmit={submit('a',async v=>{setAnswer('Checking the scorecard…');try{setAnswer((await call(API+'/ask',v)).answer)}catch(x){setAnswer(x.message)}})}><input name="question" required aria-label="Question" placeholder="Who is the top scorer?"/><button className="cta">Ask</button></form>
+          {answer&&<p role="status">{answer}</p>}
+        </section>
+        <section className="card"><h2>Fan chat</h2>
+          <ul aria-live="polite">{chat.length?chat.map((m,i)=><li key={i}><div><div className="mute">{m.name}</div>{m.text}</div></li>):<li>No messages yet.</li>}</ul>
+          {auth?<form onSubmit={submit('c',async(v,_,f)=>{await call(API+'/chat',v);f.reset()})}><input name="text" maxLength="300" required aria-label="Message" placeholder="Say something"/><button className="cta">Send</button></form>:<button onClick={()=>setOpen(true)}>Log in to chat</button>}
+          {note('c')}
+        </section>
+      </aside>
+    </main>
+  </>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script></body></html>
