@@ -75,6 +75,24 @@ function App(){
     return ()=>{stop=true;clearTimeout(timer);ws&&ws.close()};
   },[]);
 
+  useEffect(()=>{
+    if(!open||auth) return;
+    let off=false;
+    fetch('/api/config').then(r=>r.json()).then(({googleClientId})=>{
+      if(!googleClientId||off) return;
+      const draw=()=>{
+        const el=document.getElementById('gbtn'); if(!el||off) return;
+        google.accounts.id.initialize({client_id:googleClientId,callback:async r=>{
+          try{save(await call('/api/auth/google',{credential:r.credential}));setOpen(false)}catch(x){setMsg({l:x.message})}
+        }});
+        google.accounts.id.renderButton(el,{theme:'outline',size:'large',text:'continue_with',width:280});
+      };
+      if(window.google) return draw();
+      const s=document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.onload=draw; document.head.appendChild(s);
+    }).catch(()=>{});
+    return ()=>{off=true};
+  },[open,auth]);
+
   const last=balls[balls.length-1];
   const innings=[...new Set(balls.map(b=>b.innings))].slice(-2);
   const chosen=innings.includes(pick)?pick:last?.innings;
@@ -104,7 +122,7 @@ function App(){
         <input name="name" aria-label="Name" placeholder="Name (only for sign up)"/>
         <input name="email" type="email" required aria-label="Email" placeholder="Email"/>
         <input name="password" type="password" required aria-label="Password" placeholder="Password (6+ characters)"/>
-        <div className="row"><button className="cta" value="login">Log in</button><button value="signup">Sign up</button></div>{note('l')}
+        <div className="row"><button className="cta" value="login">Log in</button><button value="signup">Sign up</button></div><div id="gbtn" style={{marginTop:10}}/>{note('l')}
       </form>}
     </header>
 

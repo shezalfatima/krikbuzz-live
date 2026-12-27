@@ -13,4 +13,9 @@ function points(bucket, runs) {
 // Overs count legal balls only.
 const oversText = legal => `${legal / 6 | 0}.${legal % 6}`;
 
-module.exports = { BUCKETS, isAbusive, points, oversText };
+// Words a question about this innings may use. Any other word (e.g. an unknown player) means refuse.
+const KNOWN = new Set(('a all and are at batsman batter batting been bowler bowling boundaries by current currently did do does far fours four has have highest hit how i in innings is it leading made many match me most much now number of on our please rate run runs s score scored scorer scoring side sixes six so taken takes taking team tell the their there this tigers hawks to top total us was we what whats which who whose wicket wickets with').split(' '));
+const hasUnknownWord = (question, names) => question.toLowerCase().split(/[^\p{L}\p{N}]+/u)
+  .some(w => w && !KNOWN.has(w) && !names.some(n => n.toLowerCase().split(' ').includes(w)));
+
+module.exports = { BUCKETS, isAbusive, points, oversText, hasUnknownWord };
