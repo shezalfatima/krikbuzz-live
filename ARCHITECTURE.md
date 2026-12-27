@@ -28,7 +28,7 @@ All server parts run in one Node process.
 - **Chat:** 5 per 10 s per user, word list plus LLM moderation (HTTP 422).
 
 ## Trade-offs
-- SQLite and one process are simple, but cannot scale out, and data is lost on hosts with a temporary disk.
+- MongoDB keeps the durable copy and in-process SQLite serves reads, so it still runs as one instance. Balls expire after 48 hours. Writes are asynchronous, so a crash can lose the last few.
 - Rate limits are in memory.
 - If the LLM fails, commentary uses a template, Ask uses keywords and moderation uses only the word list.
 - A restart starts a new innings.

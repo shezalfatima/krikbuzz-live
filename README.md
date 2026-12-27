@@ -30,7 +30,7 @@ Seeded at startup from `ADMIN_*` and `FAN_*`.
 | Tests | Health and 50-client live tests; no unit tests |
 | G1, G2, bonus | Not done |
 
-Known limit: SQLite data is lost on hosts without a persistent disk.
+Set `MONGO_URL` to keep data across restarts.
 
 ## AI usage log
 - Claude (AI assistant) wrote the server, web client, tests and these documents from the problem statement.

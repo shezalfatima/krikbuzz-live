@@ -10,7 +10,28 @@ CREATE TABLE IF NOT EXISTS preds(match TEXT, innings INT, over INT, user INT, bu
 CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY, match TEXT, name TEXT, text TEXT, ts INT);`);
 const q = (sql, ...a) => db.prepare(sql).all(...a);
 const one = (sql, ...a) => db.prepare(sql).get(...a);
-const run = (sql, ...a) => db.prepare(sql).run(...a);
+// MongoDB is the durable copy: each write is mirrored there and loaded back on boot.
+let mongo;
+function run(sql, ...a) {
+  const rows = db.prepare(sql + ' RETURNING rowid AS _id, *').all(...a);
+  const table = sql.match(/(?:INTO|UPDATE) (\w+)/)[1];
+  for (const row of rows) mongo?.collection(table)
+    .replaceOne({ _id: row._id }, { ...row, at: new Date() }, { upsert: true })
+    .catch(e => console.error('Mongo write failed:', e.message));
+}
+async function restore() {
+  if (!process.env.MONGO_URL) return console.log('MONGO_URL not set: data is local only');
+  const { MongoClient } = require('mongodb');
+  mongo = (await new MongoClient(process.env.MONGO_URL).connect()).db('krikbuzz');
+  await mongo.collection('balls').createIndex({ at: 1 }, { expireAfterSeconds: 172800 }); // stay within the free tier
+  for (const table of ['users', 'balls', 'preds', 'chat']) {
+    for (const { _id, at, ...row } of await mongo.collection(table).find().toArray()) {
+      const d = 'id' in row ? row : { rowid: _id, ...row };
+      db.prepare(`INSERT OR REPLACE INTO ${table}(${Object.keys(d)}) VALUES(${Object.keys(d).map(() => '?')})`).run(...Object.values(d));
+    }
+  }
+  console.log('Data restored from MongoDB');
+}
 
 // ---- auth ----
 const SECRET = process.env.SECRET || crypto.randomBytes(32).toString('hex');
@@ -29,14 +50,6 @@ const auth = (req, res, next) => {
   req.user ? next() : res.status(401).json({ error: 'Log in first' });
 };
 const addUser = (email, pw, name, role) => run('INSERT INTO users(email,pw,name,role) VALUES(?,?,?,?)', email, hash(pw), name, role);
-const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
-if (ADMIN_EMAIL && ADMIN_PASSWORD && !one('SELECT 1 FROM users WHERE email=?', ADMIN_EMAIL.toLowerCase()))
-  addUser(ADMIN_EMAIL.toLowerCase(), ADMIN_PASSWORD, 'Admin', 'admin');
-
-const { FAN_EMAIL, FAN_PASSWORD } = process.env;
-if (FAN_EMAIL && FAN_PASSWORD && !one('SELECT 1 FROM users WHERE email=?', FAN_EMAIL.toLowerCase()))
-  addUser(FAN_EMAIL.toLowerCase(), FAN_PASSWORD, 'Test Fan', 'fan');
-
 // ---- LLM (any OpenAI-compatible endpoint) ----
 async function llm(system, user, ms = 4000) {
   const { LLM_URL, LLM_KEY, LLM_MODEL } = process.env;
@@ -68,7 +81,6 @@ const BAT = ['Arjun Rao', 'Kabir Sen', 'Dev Malik', 'Ishan Roy', 'Rohan Das', 'V
 const BOWL = ['Manav Shah', 'Tejas Iyer', 'Harsh Vora', 'Zaid Mirza', 'Kunal Pillai'];
 let st;
 const newInnings = n => ({ innings: n, runs: 0, wickets: 0, legal: 0, striker: BAT[0], other: BAT[1], next: 2 });
-st = newInnings((last('demo')?.innings || 0) + 1); // a restart begins a fresh innings
 
 function bowl() {
   const over = Math.floor(st.legal / 6) + 1, ball = st.legal % 6 + 1;
@@ -214,5 +226,15 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => rooms.get(id).delete(ws));
 });
 setInterval(() => wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; ws.ping(); }), 30000);
-setInterval(bowl, 2500);
-server.listen(process.env.PORT || 3000);
+restore().then(() => {
+  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  if (ADMIN_EMAIL && ADMIN_PASSWORD && !one('SELECT 1 FROM users WHERE email=?', ADMIN_EMAIL.toLowerCase()))
+    addUser(ADMIN_EMAIL.toLowerCase(), ADMIN_PASSWORD, 'Admin', 'admin');
+  
+  const { FAN_EMAIL, FAN_PASSWORD } = process.env;
+  if (FAN_EMAIL && FAN_PASSWORD && !one('SELECT 1 FROM users WHERE email=?', FAN_EMAIL.toLowerCase()))
+    addUser(FAN_EMAIL.toLowerCase(), FAN_PASSWORD, 'Test Fan', 'fan');
+  st = newInnings((last('demo')?.innings || 0) + 1); // a restart begins a fresh innings
+  setInterval(bowl, 2500);
+  server.listen(process.env.PORT || 3000);
+}).catch(e => { console.error('Startup failed:', e.message); process.exit(1); });
