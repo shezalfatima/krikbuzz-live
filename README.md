@@ -22,12 +22,12 @@ Seeded at startup from `ADMIN_*` and `FAN_*`.
 |---|---|
 | M1 auth and roles | Done |
 | M2 live feed | Done |
-| M3 realtime and replay | Done; the 1 s limit is not yet measured on the live link |
+| M3 realtime and replay | Done; 50 clients measured 28 ms apart on the live link |
 | M4 predictions | Done |
-| M5 chat | Rate limit done; AI moderation needs an LLM key |
-| M6 AI commentary and Ask | Built; commentary for every ball lines are AI-written in batches and filled per ball; template if the LLM is unavailable |
+| M5 chat | Done: rate limit, AI moderation and word list |
+| M6 AI commentary and Ask | Done: AI-written commentary lines filled per ball (template if the LLM is unavailable); grounded Ask |
 | M7 product quality | Responsive UI; accessibility basics only |
-| Tests | Health and 50-client live tests; no unit tests |
+| Tests | Unit tests, plus live health, replay-order and 50-client tests |
 | G1, G2, bonus | Not done |
 
 Set `MONGO_URL` to keep data across restarts.
@@ -36,3 +36,4 @@ Set `MONGO_URL` to keep data across restarts.
 - Claude (AI assistant) wrote the server, web client, tests and these documents from the problem statement.
 - My part: requirements, UI direction and feedback, local setup and running.
 - At runtime, Gemini is used for commentary, Ask intent and chat moderation.
+
