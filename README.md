@@ -25,7 +25,7 @@ Seeded at startup from `ADMIN_*` and `FAN_*`.
 | M3 realtime and replay | Done; the 1 s limit is not yet measured on the live link |
 | M4 predictions | Done |
 | M5 chat | Rate limit done; AI moderation needs an LLM key |
-| M6 AI commentary and Ask | Built; commentary for every ball depends on LLM quota, otherwise a template |
+| M6 AI commentary and Ask | Built; commentary for every ball lines are AI-written in batches and filled per ball; template if the LLM is unavailable |
 | M7 product quality | Responsive UI; accessibility basics only |
 | Tests | Health and 50-client live tests; no unit tests |
 | G1, G2, bonus | Not done |

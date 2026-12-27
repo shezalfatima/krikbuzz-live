@@ -21,7 +21,7 @@ All server parts run in one Node process.
 | chat | id, match, name, text, ts | |
 
 ## Key flows
-- **Ball:** saved, broadcast, then commentary is requested without blocking. The AI line arrives as a later `commentary` message.
+- **Ball:** commentary is filled from a pool of AI-written lines using that ball's facts, then the ball is saved and broadcast. The pool is refreshed every 30 minutes, so a ball never waits for the LLM and free quota is enough.
 - **Reconnect:** the client sends `since=<last seq>`. Replay and room join happen in one synchronous block, so no ball slips between.
 - **Predictions:** only the next over is open. Scored when the over ends: 10 exact, 3 adjacent.
 - **Ask:** the LLM picks an intent from a fixed list, SQL computes the number, code writes the sentence.
